@@ -10,6 +10,7 @@ async function main() {
     await sql`select favorited from tracks limit 0`;
     await sql`select id from sources limit 0`;
     await sql`select id from download_preferences limit 0`;
+    await sql`select computer from downloads limit 0`;
     const protectedTables = await sql`
       select tablename from pg_tables
       where schemaname = 'public' and rowsecurity

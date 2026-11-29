@@ -231,6 +231,7 @@ export function useSoulseekJobs() {
             format: item.chosen?.extension ?? null,
             bitrate: item.chosen?.bitrate ?? null,
             matchScore: item.chosen?.matchScore ?? null,
+            computer: item.computer ?? status?.computer ?? null,
           }).catch((err) => {
             console.error('Failed to record download', err);
             toast.error(
@@ -247,7 +248,7 @@ export function useSoulseekJobs() {
         }
       }
     }
-  }, [jobs]);
+  }, [jobs, status?.computer]);
 
   // Runs after the effect above, so notified is up to date.
   useEffect(() => {

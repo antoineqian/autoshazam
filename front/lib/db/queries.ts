@@ -1,6 +1,16 @@
 import { desc, and, eq, isNull } from 'drizzle-orm';
 import { db } from './drizzle';
-import { activityLogs, sources, teamMembers, teams, tracks, users } from './schema';
+import {
+  activityLogs,
+  downloads,
+  sources,
+  teamMembers,
+  teams,
+  tracks,
+  users,
+} from './schema';
+import { summariseDownloads } from '@/lib/soulseek/download-summary';
+import type { SourceDownloads } from '@/lib/soulseek/download-summary';
 import type { TrackWithSource } from './schema';
 import { cookies, headers } from 'next/headers';
 import { verifyToken } from '@/lib/auth/session';
@@ -129,6 +139,28 @@ export async function getTracksForTeam(): Promise<TrackWithSource[]> {
     .orderBy(desc(tracks.createdAt));
 
   return rows.map((row) => ({ ...row.track, source: row.source }));
+}
+
+/** Where each set's Soulseek downloads are, keyed by source id. */
+export async function getDownloadSummariesForTeam(): Promise<
+  Record<number, SourceDownloads>
+> {
+  const team = await getTeamForUser();
+  if (!team) {
+    return {};
+  }
+
+  const rows = await db
+    .select({
+      sourceId: downloads.sourceId,
+      computer: downloads.computer,
+      localPath: downloads.localPath,
+      createdAt: downloads.createdAt,
+    })
+    .from(downloads)
+    .where(eq(downloads.teamId, team.id));
+
+  return summariseDownloads(rows);
 }
 
 export async function getTeamForUser() {

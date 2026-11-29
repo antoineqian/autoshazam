@@ -74,6 +74,13 @@ export const skipItem = (jobId: string, itemId: string) =>
     method: 'POST',
   });
 
+/** Opens a set's download folder on the computer running the backend. */
+export const openDownloadFolder = (folder: string) =>
+  request<{ path: string; computer: string }>('/soulseek/folders/open', {
+    method: 'POST',
+    body: JSON.stringify({ folder }),
+  });
+
 export const retryItem = (jobId: string, itemId: string) =>
   request<Item>(`/soulseek/jobs/${jobId}/items/${itemId}/retry`, {
     method: 'POST',

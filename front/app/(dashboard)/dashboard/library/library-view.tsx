@@ -34,6 +34,7 @@ import type { TrackWithSource } from '@/lib/db/schema';
 import { useSoulseek } from '@/lib/soulseek/jobs-context';
 import { isActive } from '@/lib/soulseek/types';
 import type { DownloadPreferences } from '@/lib/soulseek/preferences';
+import type { SourceDownloads } from '@/lib/soulseek/download-summary';
 
 const SOURCE_SORTS: { value: SourceSort; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
@@ -71,9 +72,11 @@ function downloadTracklist(filename: string, lines: string[]) {
 export function LibraryView({
   initialTracks,
   initialPreferences,
+  downloadSummaries,
 }: {
   initialTracks: TrackWithSource[];
   initialPreferences: DownloadPreferences;
+  downloadSummaries: Record<number, SourceDownloads>;
 }) {
   const [tracks, setTracks] = useState(initialTracks);
   const [view, setView] = useState<ViewMode>('by-source');
@@ -583,6 +586,13 @@ export function LibraryView({
               onExport={exportGroup}
               sourceLabelsFor={sourceLabelsFor}
               downloads={rowDownloads}
+              downloadSummary={
+                group.sourceId !== null
+                  ? downloadSummaries[group.sourceId]
+                  : undefined
+              }
+              thisComputer={soulseek.status?.computer}
+              canOpenFolder={soulseekReady}
               missingCount={soulseekReady ? missingIn(group).length : 0}
               onDownloadMissing={
                 soulseekReady ? () => downloadMissing(group) : undefined

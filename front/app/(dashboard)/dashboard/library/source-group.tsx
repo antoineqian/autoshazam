@@ -1,11 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import {
   ChevronRight,
   CloudDownload,
   Download,
   FileAudio,
+  FolderOpen,
+  Laptop,
   ListMusic,
   Link2,
   HelpCircle,
@@ -19,6 +22,15 @@ import type { SourceGroup as SourceGroupModel } from '@/lib/tracks/library-model
 import type { TrackWithSource } from '@/lib/db/schema';
 import type { Candidate } from '@/lib/soulseek/types';
 import type { ItemWithJob } from '@/lib/soulseek/use-soulseek-jobs';
+import type { SourceDownloads } from '@/lib/soulseek/download-summary';
+import { openDownloadFolder } from '@/lib/soulseek/client';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const KIND_ICON = {
   file: FileAudio,
@@ -26,6 +38,73 @@ const KIND_ICON = {
   url: Link2,
   unknown: HelpCircle,
 } as const;
+
+const UNKNOWN_COMPUTER = 'Unknown computer';
+
+function computersLabel(summary: SourceDownloads): string {
+  if (summary.computers.length === 1) {
+    return summary.computers[0].name ?? UNKNOWN_COMPUTER;
+  }
+  return `${summary.computers.length} computers`;
+}
+
+/** Which computers hold this set's downloaded files, and how many each. */
+function DownloadedOn({
+  summary,
+  thisComputer,
+}: {
+  summary: SourceDownloads;
+  thisComputer?: string;
+}) {
+  const label = computersLabel(summary);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          title={`Downloaded on ${label}`}
+          className="inline-flex max-w-44 items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+        >
+          <Laptop aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span className="truncate">{label}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuLabel className="text-xs text-gray-500">
+          {summary.total} downloaded file{summary.total === 1 ? '' : 's'}
+          {summary.folder && (
+            <span className="block truncate font-normal">
+              Folder: {summary.folder}
+            </span>
+          )}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <ul className="space-y-1 px-2 py-1.5 text-sm">
+          {summary.computers.map((computer) => (
+            <li key={computer.name ?? ''} className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate text-gray-900">
+                {computer.name ?? UNKNOWN_COMPUTER}
+                {computer.name && computer.name === thisComputer && (
+                  <span className="ml-1 text-xs text-green-700">
+                    (this computer)
+                  </span>
+                )}
+              </span>
+              <span className="shrink-0 text-xs text-gray-500">
+                {computer.count} · {formatRunDate(computer.lastAt)}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {summary.computers.some((c) => c.name === null) && (
+          <p className="px-2 pb-1.5 text-xs text-gray-500">
+            {UNKNOWN_COMPUTER}: downloaded before computers were recorded.
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 /** Soulseek controls for the rows, absent when the backend has no account. */
 export type RowDownloads = {
@@ -56,6 +135,9 @@ export function SourceGroup({
   onDownloadMissing,
   favoriteMissingCount = 0,
   onDownloadFavorited,
+  downloadSummary,
+  thisComputer,
+  canOpenFolder = false,
 }: {
   group: SourceGroupModel;
   expanded: boolean;
@@ -73,12 +155,32 @@ export function SourceGroup({
   onDownloadMissing?: () => void;
   favoriteMissingCount?: number;
   onDownloadFavorited?: () => void;
+  downloadSummary?: SourceDownloads;
+  thisComputer?: string;
+  canOpenFolder?: boolean;
 }) {
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState(group.label);
 
   const Icon = KIND_ICON[group.kind as keyof typeof KIND_ICON] ?? HelpCircle;
   const date = formatRunDate(group.createdAt);
+
+  const openFolder = async () => {
+    if (!downloadSummary?.folder) return;
+    try {
+      await openDownloadFolder(downloadSummary.folder);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      const elsewhere = downloadSummary.computers
+        .map((c) => c.name)
+        .filter((name): name is string => !!name && name !== thisComputer);
+      toast.error(
+        elsewhere.length > 0
+          ? `${message}. Downloaded on ${elsewhere.join(', ')}.`
+          : message
+      );
+    }
+  };
 
   const submitRename = () => {
     const trimmed = draft.trim();
@@ -160,6 +262,24 @@ export function SourceGroup({
             >
               <Heart aria-hidden="true" className="h-4 w-4" />
               Download all favourited ({favoriteMissingCount})
+            </button>
+          )}
+
+          {downloadSummary && (
+            <DownloadedOn summary={downloadSummary} thisComputer={thisComputer} />
+          )}
+
+          {canOpenFolder && downloadSummary?.folder && (
+            <button
+              type="button"
+              onClick={openFolder}
+              title={`Open the download folder${
+                thisComputer ? ` on ${thisComputer}` : ''
+              }`}
+              className="rounded p-1.5 text-gray-500 hover:bg-gray-100"
+            >
+              <FolderOpen className="h-4 w-4" />
+              <span className="sr-only">Open download folder of {group.label}</span>
             </button>
           )}
 

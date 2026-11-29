@@ -1,8 +1,14 @@
 """HTTP surface for Soulseek downloads. Job state lives in the backend
 process; the frontend polls it and records finished downloads itself."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from ..infra.computer import computer_name
 from ..infra.soulseek.config import load_config
 from ..infra.soulseek.jobs import DownloadManager, Item, Job, JobError, TrackRequest, MAX_DOWNLOAD_ATTEMPTS
 from ..infra.soulseek.matching import ALLOWED_FORMATS, Preferences, Scored
@@ -81,6 +87,13 @@ class ChooseIn(BaseModel):
     remotePath: str
 
 
+class OpenFolderIn(BaseModel):
+    # A set's folder name directly under the download directory, as taken from
+    # a recorded download's path - not the current label, which may have been
+    # renamed since.
+    folder: str = Field(min_length=1)
+
+
 # ---------------------------------------------------------- serialisers --
 
 
@@ -115,6 +128,7 @@ def serialize_item(item: Item) -> dict:
         "queryUsed": item.query_used,
         "progress": item.progress,
         "localPath": item.local_path,
+        "computer": computer_name(),
         "error": item.error,
         "attempts": item.attempts,
         "maxAttempts": MAX_DOWNLOAD_ATTEMPTS,
@@ -139,7 +153,41 @@ def serialize_job(job: Job) -> dict:
 async def status() -> dict:
     configured = load_config() is not None
     connected = bool(_manager is not None and getattr(_manager._transport, "connected", False))
-    return {"configured": configured, "connected": connected}
+    return {"configured": configured, "connected": connected, "computer": computer_name()}
+
+
+def _reveal(path: Path) -> None:
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(path)])
+    elif sys.platform.startswith("win"):
+        os.startfile(str(path))  # type: ignore[attr-defined]
+    else:
+        subprocess.Popen(["xdg-open", str(path)])
+
+
+@router.post("/folders/open")
+async def open_folder(body: OpenFolderIn) -> dict:
+    """Open a set's download folder in the file manager of this computer."""
+    config = load_config()
+    if config is None:
+        raise HTTPException(status_code=503, detail="Soulseek is not configured")
+
+    root = config.download_dir.resolve()
+    target = (root / body.folder).resolve()
+    # Only ever a direct child of the download directory: the backend listens
+    # on the LAN, so it must not open arbitrary paths on request.
+    if target.parent != root:
+        raise HTTPException(status_code=400, detail="Invalid folder")
+    if not target.is_dir():
+        raise HTTPException(
+            status_code=404, detail=f"This set has no download folder on {computer_name()}"
+        )
+
+    try:
+        _reveal(target)
+    except OSError as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open the folder: {exc}")
+    return {"path": str(target), "computer": computer_name()}
 
 
 @router.post("/jobs", status_code=201)

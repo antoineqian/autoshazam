@@ -32,7 +32,9 @@ def test_status_unconfigured(monkeypatch):
     app = FastAPI()
     app.include_router(api.router)
     with TestClient(app) as c:
-        assert c.get("/soulseek/status").json() == {"configured": False, "connected": False}
+        status = c.get("/soulseek/status").json()
+        assert status["configured"] is False and status["connected"] is False
+        assert status["computer"]
         response = c.post("/soulseek/jobs", json={"items": [{"title": "a", "subtitle": "b"}]})
         assert response.status_code == 503
         assert response.json()["detail"] == "Soulseek is not configured"
@@ -122,3 +124,43 @@ def test_skip_wrong_state_is_a_conflict(client):
             break
     response = c.post(f"/soulseek/jobs/{job['id']}/items/{job['items'][0]['id']}/skip")
     assert response.status_code == 409
+
+
+@pytest.fixture
+def folder_client(tmp_path: Path, monkeypatch):
+    from types import SimpleNamespace
+
+    opened: list[Path] = []
+    monkeypatch.setattr(api, "load_config", lambda: SimpleNamespace(download_dir=tmp_path))
+    monkeypatch.setattr(api, "_reveal", opened.append)
+    monkeypatch.setattr(api, "computer_name", lambda: "Studio Mac")
+    app = FastAPI()
+    app.include_router(api.router)
+    with TestClient(app) as c:
+        yield c, tmp_path, opened
+
+
+def test_open_folder(folder_client):
+    c, root, opened = folder_client
+    (root / "Late Night Mix").mkdir()
+    response = c.post("/soulseek/folders/open", json={"folder": "Late Night Mix"})
+    assert response.status_code == 200, response.text
+    assert response.json()["computer"] == "Studio Mac"
+    assert opened == [(root / "Late Night Mix").resolve()]
+
+
+def test_open_folder_missing_names_this_computer(folder_client):
+    c, _, opened = folder_client
+    response = c.post("/soulseek/folders/open", json={"folder": "Elsewhere"})
+    assert response.status_code == 404
+    assert "Studio Mac" in response.json()["detail"]
+    assert opened == []
+
+
+@pytest.mark.parametrize("folder", ["..", "../etc", "a/b", "/tmp", "."])
+def test_open_folder_rejects_paths_outside_download_dir(folder_client, folder):
+    c, root, opened = folder_client
+    (root / "a" / "b").mkdir(parents=True)
+    response = c.post("/soulseek/folders/open", json={"folder": folder})
+    assert response.status_code == 400
+    assert opened == []
