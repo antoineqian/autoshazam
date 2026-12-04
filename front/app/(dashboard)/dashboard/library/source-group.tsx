@@ -193,54 +193,60 @@ export function SourceGroup({
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={expanded}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
-        >
-          <ChevronRight
-            className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${
-              expanded ? 'rotate-90' : ''
-            }`}
-          />
-          <Icon className="h-4 w-4 shrink-0 text-gray-500" />
-
-          {renaming ? (
-            <input
-              autoFocus
-              // Renaming almost always means replacing the name, not appending
-              // to it - especially for the generated "Unknown source" labels.
-              onFocus={(e) => e.target.select()}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={submitRename}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submitRename();
-                if (e.key === 'Escape') {
-                  setDraft(group.label);
-                  setRenaming(false);
-                }
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="min-w-0 flex-1 rounded border border-orange-400 px-1.5 py-0.5 text-sm"
+      <div className="flex flex-col gap-1.5 px-3 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <ChevronRight
+              className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${
+                expanded ? 'rotate-90' : ''
+              }`}
             />
-          ) : (
-            <span className="truncate text-sm font-medium text-gray-900">
-              {group.label}
-            </span>
-          )}
-        </button>
+            <Icon className="h-4 w-4 shrink-0 text-gray-500" />
 
-        <span className="shrink-0 text-xs text-gray-500">
-          {date}
-          {date && ' · '}
-          {group.tracks.length} track{group.tracks.length === 1 ? '' : 's'}
-          {group.intervalMinutes ? ` · every ${group.intervalMinutes} min` : ''}
-        </span>
+            {renaming ? (
+              <input
+                autoFocus
+                // Renaming almost always means replacing the name, not appending
+                // to it - especially for the generated "Unknown source" labels.
+                onFocus={(e) => e.target.select()}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={submitRename}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submitRename();
+                  if (e.key === 'Escape') {
+                    setDraft(group.label);
+                    setRenaming(false);
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                className="min-w-0 flex-1 rounded border border-orange-400 px-1.5 py-0.5 text-sm"
+              />
+            ) : (
+              <span
+                title={group.label}
+                className="truncate text-sm font-medium text-gray-900"
+              >
+                {group.label}
+              </span>
+            )}
+          </button>
 
-        <div className="flex flex-wrap items-center gap-1">
+          <span className="shrink-0 text-xs text-gray-500">
+            {date}
+            {date && ' · '}
+            {group.tracks.length} track{group.tracks.length === 1 ? '' : 's'}
+            {group.intervalMinutes ? ` · every ${group.intervalMinutes} min` : ''}
+          </span>
+        </div>
+
+        {/* Indented to line up with the title, past the chevron and icon. */}
+        <div className="flex flex-wrap items-center gap-1 pl-12">
           {onDownloadMissing && missingCount > 0 && (
             <button
               type="button"
