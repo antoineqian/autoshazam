@@ -328,8 +328,20 @@ export function useSoulseekJobs() {
   const skip = (item: ItemWithJob) =>
     act(item, () => skipItem(item.jobId, item.id), 'Could not skip that track');
 
-  const retry = (item: ItemWithJob) =>
-    act(item, () => retryItem(item.jobId, item.id), 'Could not retry that track');
+  // Finished jobs are purged after a while (and lost on a backend restart),
+  // so a retry can outlive its job. Starting over is what the user meant.
+  const retry = async (item: ItemWithJob, restart: () => void) => {
+    try {
+      replaceItem(item.jobId, await retryItem(item.jobId, item.id));
+    } catch (err) {
+      if (err instanceof SoulseekApiError && err.status === 404) {
+        restart();
+        return;
+      }
+      console.error('Could not retry that track', err);
+      toast.error(`Could not retry that track: ${errorMessage(err)}`);
+    }
+  };
 
   return { status, startDownload, itemFor, choose, skip, retry, downloaded };
 }

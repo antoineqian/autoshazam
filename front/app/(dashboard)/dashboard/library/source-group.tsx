@@ -115,7 +115,8 @@ export type RowDownloads = {
   start: (track: TrackWithSource, sourceLabel: string) => void;
   choose: (item: ItemWithJob, candidate: Candidate) => void;
   skip: (item: ItemWithJob) => void;
-  retry: (item: ItemWithJob) => void;
+  /** restart starts a fresh job when the backend no longer has the old one. */
+  retry: (item: ItemWithJob, restart: () => void) => void;
 };
 
 export function SourceGroup({
@@ -346,7 +347,14 @@ export function SourceGroup({
                     : undefined
                 }
                 onSkip={downloads && item ? () => downloads.skip(item) : undefined}
-                onRetry={downloads && item ? () => downloads.retry(item) : undefined}
+                onRetry={
+                  downloads && item
+                    ? () =>
+                        downloads.retry(item, () =>
+                          downloads.start(track, group.label)
+                        )
+                    : undefined
+                }
               />
             );
           })}

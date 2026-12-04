@@ -642,7 +642,13 @@ export function LibraryView({
                 }
                 onRetry={
                   rowDownloads && item
-                    ? () => rowDownloads.retry(item)
+                    ? () =>
+                        rowDownloads.retry(item, () =>
+                          rowDownloads.start(
+                            track,
+                            track.sourceLabels[0] ?? 'Unknown source'
+                          )
+                        )
                     : undefined
                 }
               />
