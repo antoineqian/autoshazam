@@ -152,6 +152,9 @@ export const downloads = pgTable('downloads', {
   format: varchar('format', { length: 10 }),
   bitrate: integer('bitrate'),
   matchScore: real('match_score'),
+  // Which computer holds the file: libraries are shared between computers
+  // but downloaded files stay local. Null for downloads recorded before this.
+  computer: varchar('computer', { length: 255 }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }).enableRLS();
 

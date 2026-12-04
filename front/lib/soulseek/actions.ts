@@ -115,6 +115,7 @@ type DownloadRecordInput = {
   format?: string | null;
   bitrate?: number | null;
   matchScore?: number | null;
+  computer?: string | null;
 };
 
 /**
@@ -137,6 +138,7 @@ export async function recordDownloadAction(input: DownloadRecordInput) {
       format: input.format ?? null,
       bitrate: input.bitrate ?? null,
       matchScore: input.matchScore ?? null,
+      computer: input.computer?.slice(0, 255) || null,
     })
     .returning();
 

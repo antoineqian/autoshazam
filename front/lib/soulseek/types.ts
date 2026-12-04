@@ -40,6 +40,8 @@ export type Item = {
   /** 0..1 while downloading */
   progress: number | null;
   localPath: string | null;
+  /** The computer whose backend downloaded the file. */
+  computer?: string;
   error: string | null;
   attempts: number;
   maxAttempts?: number;
@@ -75,6 +77,8 @@ export type Job = {
 export type SoulseekStatus = {
   configured: boolean;
   connected: boolean;
+  /** Name of the computer this backend runs on. */
+  computer?: string;
 };
 
 export type JobItemInput = {
